@@ -1,0 +1,763 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101119">
+<title>NEO CHAT</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+:root{
+  --bg:#0b0c12;--panel:#141620;--panel2:#1b1e2a;
+  --line:rgba(255,255,255,.08);--text:#f4f4fa;--muted:#85899c;
+  --accent:#8b75ff;--accentSoft:rgba(139,117,255,.15);
+  --visible-height:100dvh;--visible-top:0px;--bump-x:50%;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit}button{color:inherit}
+.app{position:fixed;top:var(--visible-top);left:0;width:100%;height:var(--visible-height);display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 50% -20%,rgba(139,117,255,.12),transparent 55%),var(--bg)}
+.topbar{height:62px;min-height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(17,18,26,.94);z-index:5}
+.brand{font-size:21px;font-weight:900;letter-spacing:2px}.brand span{color:var(--accent)}
+.top-action{border:0;background:transparent;color:var(--muted);font-size:22px;padding:8px}
+.pages{position:relative;flex:1;min-height:0;overflow:hidden}
+.page{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.page.active{display:flex;animation:pageIn .25s ease}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.page-heading{padding:22px 18px 14px;font-size:25px;font-weight:800}
+.page-subtitle{padding:0 18px 15px;color:var(--muted);font-size:13px}
+.search-wrap{padding:0 16px 14px}
+.search{width:100%;height:45px;border:1px solid var(--line);border-radius:14px;outline:none;background:var(--panel);color:var(--text);padding:0 15px;font-size:14px}
+.search:focus{border-color:var(--accent)}
+.chat-list{overflow-y:auto;padding:0 10px 15px}
+.chat-item{display:flex;align-items:center;gap:13px;padding:13px 10px;border-radius:16px;cursor:pointer;transition:background .2s}
+.chat-item:active{background:var(--panel2)}
+.avatar{width:49px;height:49px;min-width:49px;display:grid;place-items:center;border-radius:17px;font-size:20px;font-weight:800;background:linear-gradient(145deg,#8b75ff,#4636a8);box-shadow:inset 0 1px 2px rgba(255,255,255,.2);overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.green{background:linear-gradient(145deg,#42d6a0,#167c65)}
+.avatar.pink{background:linear-gradient(145deg,#ff80b5,#a63875)}
+.avatar.blue{background:linear-gradient(145deg,#54b9ff,#3159b8)}
+.avatar.orange{background:linear-gradient(145deg,#ffb45c,#a95422)}
+.chat-info{flex:1;min-width:0}.chat-name{font-weight:700;font-size:15px;margin-bottom:5px}
+.chat-preview{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-time{color:var(--muted);font-size:11px;align-self:flex-start;padding-top:4px}
+.empty{color:var(--muted);text-align:center;padding:35px 20px;font-size:14px}
+.feed-card,.setting-card,.profile-card{margin:10px 15px;padding:17px;border-radius:19px;background:linear-gradient(145deg,#1b1e2a,#13151e);border:1px solid var(--line)}
+.feed-card h3{margin:0 0 8px}.feed-card p{margin:0;color:var(--muted);line-height:1.5;font-size:14px}
+.feed-tag{display:inline-block;color:var(--accent);font-size:11px;margin-bottom:9px}
+.setting-card{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.setting-label{font-weight:650}.setting-description{color:var(--muted);font-size:12px;margin-top:5px}
+.color-options{display:flex;gap:12px;padding:5px 18px 20px}
+.color-dot{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.15);cursor:pointer}
+.profile-card{text-align:center;padding:30px 18px}
+.profile-avatar{width:86px;height:86px;margin:0 auto 15px;display:grid;place-items:center;border-radius:28px;font-size:34px;font-weight:800;background:linear-gradient(145deg,#8b75ff,#4636a8);overflow:hidden}
+.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-name{font-size:21px;font-weight:800}.profile-handle{margin-top:6px;color:var(--muted);font-size:13px}
+
+/* Переписка */
+#conversation{z-index:3;background:var(--bg)}
+.conversation-header{min-height:64px;height:64px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 13px;border-bottom:1px solid var(--line);background:var(--panel)}
+.back-button{border:0;background:transparent;font-size:25px;padding:7px}
+.conversation-avatar{width:39px;height:39px;min-width:39px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#8b75ff,#4636a8);font-weight:800;overflow:hidden}
+.conversation-avatar img{width:100%;height:100%;object-fit:cover}
+.conversation-person{flex:1;min-width:0}.conversation-name{font-weight:750;font-size:14px}.conversation-handle{color:var(--muted);font-size:11px;margin-top:4px}
+.messages{flex:1;min-height:0;overflow-y:auto;padding:17px 13px 20px;display:flex;flex-direction:column;gap:9px;overscroll-behavior:contain}
+.message{max-width:82%;width:fit-content;padding:11px 14px;border-radius:17px;background:#202330;font-size:14px;line-height:1.45;overflow-wrap:anywhere;position:relative;animation:messageIn .2s ease}
+@keyframes messageIn{from{opacity:0;transform:translateY(7px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.message.mine{align-self:flex-end;background:linear-gradient(145deg,#8069f3,#604bc9);border-bottom-right-radius:5px}
+.message.theirs{align-self:flex-start;border-bottom-left-radius:5px}
+.message-time{display:block;text-align:right;font-size:9px;color:rgba(255,255,255,.55);margin-top:5px}
+.message-menu{position:fixed;z-index:30;display:none;min-width:175px;padding:6px;border-radius:14px;background:#242735;border:1px solid var(--line);box-shadow:0 10px 35px rgba(0,0,0,.5)}
+.message-menu button{display:block;width:100%;padding:11px;text-align:left;border:0;border-radius:9px;background:transparent;font-size:13px}
+.message-menu button:active{background:var(--accentSoft)}
+.composer{flex-shrink:0;display:flex;align-items:flex-end;gap:9px;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);z-index:20;position:relative;width:100%}
+.message-input{flex:1;min-width:0;max-height:115px;min-height:43px;resize:none;outline:none;border:1px solid var(--line);border-radius:15px;padding:12px 14px;background:#202330;color:var(--text);font-size:14px}
+.send-button{width:44px;height:44px;min-width:44px;display:grid;place-items:center;border:0;border-radius:15px;background:var(--accent);color:white;font-size:20px;box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
+.send-button:active{transform:scale(.92)}
+
+/* Нижняя панель — жидкое стекло */
+.bottom-nav{
+  position:relative;isolation:isolate;flex-shrink:0;
+  height:53px;min-height:53px;
+  margin:0 22px max(10px,env(safe-area-inset-bottom));
+  padding:3px 7px;
+  display:flex;align-items:center;justify-content:space-around;gap:3px;
+  overflow:visible;border-radius:16px;
+  background:
+    radial-gradient(circle 36px at var(--bump-x) 0px,transparent 34px,rgba(255,255,255,.09) 35px,transparent 38px),
+    linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.025) 45%,rgba(255,255,255,.065)),
+    rgba(13,14,21,.91);
+  border:1px solid rgba(255,255,255,.16);
+  border-top-color:rgba(255,255,255,.29);
+  -webkit-backdrop-filter:blur(30px) saturate(190%);
+  backdrop-filter:blur(30px) saturate(190%);
+  box-shadow:0 8px 26px rgba(0,0,0,.38),inset 0 1px 2px rgba(255,255,255,.2),inset 0 -2px 4px rgba(0,0,0,.2);
+}
+.nav-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:linear-gradient(110deg,rgba(255,255,255,.11),transparent 28%,transparent 72%,rgba(255,255,255,.055)),linear-gradient(180deg,rgba(255,255,255,.09),transparent 55%)}
+.nav-rim{position:absolute;left:15%;right:15%;bottom:0;height:1px;border-radius:50%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);pointer-events:none}
+.nav-item{position:relative;z-index:2;flex:1 1 0;min-width:0;height:46px;padding:0;display:flex;align-items:center;justify-content:center;color:rgba(235,235,255,.57);background:transparent;border:0;border-radius:14px;cursor:pointer;transition:color .3s ease}
+.nav-item svg{width:21px;height:21px;position:relative;z-index:4;overflow:visible;transform:translateY(0) scale(1);transition:transform .48s cubic-bezier(.2,.8,.2,1),filter .3s ease}
+.nav-item::before{content:"";position:absolute;z-index:3;left:50%;top:50%;width:53px;height:53px;border-radius:50%;opacity:0;pointer-events:none;transform:translate(-50%,-10%) scale(.72);background:radial-gradient(circle at 30% 16%,rgba(255,255,255,.42),transparent 43%),linear-gradient(145deg,color-mix(in srgb,var(--accent) 34%,rgba(255,255,255,.15)),rgba(20,21,30,.97));border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);box-shadow:0 6px 17px rgba(0,0,0,.4),0 0 13px color-mix(in srgb,var(--accent) 34%,transparent),inset 0 1px 2px rgba(255,255,255,.42),inset 0 -2px 4px rgba(0,0,0,.2);transition:opacity .25s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
+.nav-item::after{content:"";position:absolute;z-index:3;left:50%;top:50%;width:26px;height:8px;border-radius:50%;opacity:0;pointer-events:none;background:rgba(255,255,255,.3);filter:blur(5px);transform:translate(-50%,-190%) scale(.6);transition:opacity .25s ease,transform .5s ease}
+.nav-item.active{color:var(--accent)}
+.nav-item.active::before{opacity:1;transform:translate(-50%,-83%) scale(1)}
+.nav-item.active::after{opacity:1;transform:translate(-50%,-190%) scale(1)}
+.nav-item.active svg{transform:translateY(-16px) scale(1.06);filter:drop-shadow(0 2px 4px rgba(0,0,0,.45)) drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 55%,transparent));animation:navPop .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes navPop{0%{transform:translateY(0) scale(.86)}60%{transform:translateY(-19px) scale(1.1)}100%{transform:translateY(-16px) scale(1.06)}}
+.nav-item:active svg{transform:translateY(-13px) scale(.96)}
+.nav-item:not(.active):active svg{transform:scale(.9)}
+.nav-item:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.toast{position:fixed;bottom:90px;left:50%;transform:translate(-50%,15px);opacity:0;pointer-events:none;background:#292c3a;color:white;border:1px solid var(--line);border-radius:12px;padding:11px 17px;font-size:13px;z-index:150;transition:.25s ease;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.keyboard-open .topbar,.keyboard-open .bottom-nav{display:none!important}
+.keyboard-open #conversation .messages{padding-bottom:12px}
+
+@media(min-width:760px){
+  .bottom-nav{max-width:390px;width:calc(100% - 48px);margin-left:auto;margin-right:auto}
+  .chat-list{max-width:760px;width:100%;margin:auto}
+  .feed-card,.setting-card,.profile-card{max-width:700px;width:calc(100% - 30px);margin-left:auto;margin-right:auto}
+  .messages{padding-left:max(20px,calc((100% - 760px)/2));padding-right:max(20px,calc((100% - 760px)/2))}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Экран аккаунта */
+.auth-screen{
+ position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+ padding:22px;overflow-y:auto;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 55%),#0b0c12;
+}
+.auth-screen.visible{display:flex}
+.auth-card{
+ width:100%;max-width:390px;padding:28px 23px;border-radius:27px;
+ background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.025)),rgba(20,22,32,.92);
+ border:1px solid rgba(255,255,255,.15);
+ box-shadow:0 25px 80px rgba(0,0,0,.48),inset 0 1px 1px rgba(255,255,255,.16);
+ -webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);
+}
+.auth-logo{text-align:center;font-size:32px;font-weight:950;letter-spacing:3px;margin-bottom:9px}
+.auth-logo span{color:var(--accent)}
+.auth-mark{width:65px;height:65px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 40%,#fff),var(--accent));box-shadow:0 8px 28px color-mix(in srgb,var(--accent) 35%,transparent);font-size:30px;font-weight:900}
+.auth-card h2{text-align:center;margin:0 0 8px;font-size:23px}
+.auth-subtitle{text-align:center;color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 21px}
+.auth-field{display:block;margin-top:12px}
+.auth-field span{display:block;font-size:12px;color:var(--muted);margin:0 0 7px 3px}
+.auth-field input{width:100%;height:48px;margin:0;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:rgba(7,8,14,.55);color:var(--text);outline:none}
+.auth-field input:focus{border-color:var(--accent)}
+.auth-primary{width:100%;height:49px;margin-top:18px;border:0;border-radius:15px;background:var(--accent);color:white;font-weight:800;box-shadow:0 7px 20px color-mix(in srgb,var(--accent) 30%,transparent)}
+.auth-links{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.auth-link{border:0;background:none;color:var(--accent);font-size:12px;padding:6px 2px}
+.auth-error{color:#ff8585;font-size:12px;line-height:1.45;margin-top:12px;min-height:16px;text-align:center;white-space:pre-wrap}
+.auth-note{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin:17px 5px 0}
+.auth-loading{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;background:rgba(8,9,15,.8);backdrop-filter:blur(12px);color:var(--text);font-size:14px}
+.auth-loading.visible{display:flex}
+.auth-spinner{width:20px;height:20px;border:2px solid #ffffff30;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-right:11px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.auth-screen .profile-create{display:none}
+.auth-screen.profile-mode .login-form{display:none}
+.auth-screen.profile-mode .profile-create{display:block}
+.logout-button{border:1px solid rgba(255,100,100,.2);background:rgba(255,80,80,.08);color:#ff8c8c;border-radius:13px;padding:10px 15px;font-size:13px}
+@media(max-width:500px){.auth-card{padding:25px 20px}.auth-screen{padding:16px}}
+</style>
+</head>
+<body>
+
+<!-- Основной интерфейс: сохранён -->
+<div class="app" id="app">
+<header class="topbar"><div class="brand">NEO <span>CHAT</span></div><button class="top-action" id="topAction" aria-label="Поиск">⌕</button></header>
+
+<main class="pages">
+<section class="page active" id="favorites">
+  <div class="page-heading">Избранное</div>
+  <div class="page-subtitle">Личные заметки и сообщения самому себе</div>
+  <div class="chat-list" id="favoritesList"></div>
+</section>
+
+<section class="page" id="feed">
+  <div class="page-heading">Лента</div><div class="page-subtitle">Новости и обновления NEO CHAT</div>
+  <article class="feed-card"><span class="feed-tag">NEO CHAT · ОБНОВЛЕНИЕ</span><h3>Добро пожаловать в NEO CHAT</h3><p>Твое пространство для общения, заметок и новых знакомств. Общайся и оставайся на связи.</p></article>
+  <article class="feed-card"><span class="feed-tag">СООБЩЕСТВО</span><h3>NEO Squad</h3><p>Общайся с друзьями, делись идеями и создавай собственные истории.</p></article>
+</section>
+
+<section class="page" id="chats">
+  <div class="page-heading">Сообщения</div>
+  <div class="search-wrap"><input class="search" id="searchInput" placeholder="Поиск по чатам..." autocomplete="off"></div>
+  <div class="chat-list" id="chatList"></div>
+</section>
+
+<section class="page" id="settings">
+  <div class="page-heading">Настройки</div><div class="page-subtitle">Настрой NEO CHAT под себя</div>
+  <div class="setting-card"><div><div class="setting-label">Внешний вид</div><div class="setting-description">Выбери цвет интерфейса</div></div><span>🎨</span></div>
+  <div class="color-options">
+    <button class="color-dot" style="background:#8b75ff" data-color="#8b75ff" aria-label="Фиолетовый"></button>
+    <button class="color-dot" style="background:#38bdf8" data-color="#38bdf8" aria-label="Голубой"></button>
+    <button class="color-dot" style="background:#24c98b" data-color="#24c98b" aria-label="Зелёный"></button>
+    <button class="color-dot" style="background:#ff6cae" data-color="#ff6cae" aria-label="Розовый"></button>
+    <button class="color-dot" style="background:#ff9b48" data-color="#ff9b48" aria-label="Оранжевый"></button>
+  </div>
+  <div class="setting-card"><div><div class="setting-label">Хранилище</div><div class="setting-description">Переписки сохраняются на сервере</div></div><span>💾</span></div>
+  <div class="setting-card" id="clearData"><div><div class="setting-label">Очистить переписки</div><div class="setting-description">Удалить локальную историю избранного</div></div><span>🗑️</span></div>
+</section>
+
+<section class="page" id="profile">
+  <div class="page-heading">Профиль</div>
+  <div class="profile-card"><div class="profile-avatar" id="profileAvatar">N</div><div class="profile-name" id="profileName">NEO User</div><div class="profile-handle" id="profileHandle">@neo_user</div></div>
+  <div class="setting-card"><div><div class="setting-label">Аккаунт</div><div class="setting-description" id="accountEmail">Не выполнен вход</div></div><span>✦</span></div>
+  <div class="setting-card"><div><div class="setting-label">Мессенджер</div><div class="setting-description">NEO CHAT</div></div><span>✦</span></div>
+  <div class="setting-card"><div><div class="setting-label">Версия</div><div class="setting-description">1.0</div></div><span>ⓘ</span></div>
+  <div class="setting-card"><div><div class="setting-label">Выйти из аккаунта</div><div class="setting-description">Завершить текущую сессию</div></div><button class="logout-button" id="logoutButton">Выйти</button></div>
+</section>
+
+<section class="page" id="conversation">
+  <div class="conversation-header">
+    <button class="back-button" id="backButton" aria-label="Назад">‹</button>
+    <div class="conversation-avatar" id="conversationAvatar">A</div>
+    <div class="conversation-person"><div class="conversation-name" id="conversationName">Имя</div><div class="conversation-handle" id="conversationHandle">@user</div></div>
+    <button class="top-action" id="chatMore" aria-label="Дополнительно">⋮</button>
+  </div>
+  <div class="messages" id="messages"></div>
+  <form class="composer" id="composer"><textarea class="message-input" id="messageInput" rows="1" placeholder="Сообщение..." autocomplete="off"></textarea><button class="send-button" type="submit" aria-label="Отправить">➤</button></form>
+</section>
+</main>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="Основная навигация">
+  <div class="nav-glare"></div><div class="nav-rim"></div>
+  <button class="nav-item active" data-page="favorites" aria-label="Избранное" title="Избранное">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.7c0 4.2-8.8 10-8.8 10s-8.8-5.8-8.8-10a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z"/></svg>
+  </button>
+  <button class="nav-item" data-page="feed" aria-label="Лента" title="Лента">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+  </button>
+  <button class="nav-item" data-page="chats" aria-label="Чаты" title="Чаты">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4H12a8 8 0 0 1 8 7.5Z"/><path d="M8 11h8M8 14.5h5"/></svg>
+  </button>
+  <button class="nav-item" data-page="settings" aria-label="Настройки" title="Настройки">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15 21 16.3l-1.6 2.7-2-.7a8 8 0 0 1-1.6.9l-.4 2.1h-3.1l-.4-2.1a8 8 0 0 1-1.6-.9l-2 .7-1.6-2.7L8.3 15a8 8 0 0 1 0-1.9l-1.6-1.3 1.6-2.7 2 .7a8 8 0 0 1 1.6-.9l.4-2.1h3.1l.4 2.1a8 8 0 0 1 1.6.9l2-.7 1.6 2.7-1.6 1.3a8 8 0 0 1 0 1.9Z" transform="translate(-1 -1) scale(.95)"/></svg>
+  </button>
+  <button class="nav-item" data-page="profile" aria-label="Профиль" title="Профиль">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+  </button>
+</nav>
+</div>
+
+<!-- Авторизация -->
+<section class="auth-screen visible" id="authScreen">
+ <div class="auth-card">
+  <div class="auth-mark">N</div>
+  <div class="auth-logo">NEO <span>CHAT</span></div>
+
+  <div class="login-form">
+   <h2 id="authTitle">С возвращением!</h2>
+   <p class="auth-subtitle" id="authSubtitle">Войди в свой аккаунт и продолжай общение.</p>
+   <label class="auth-field"><span>Электронная почта</span><input id="email" type="email" placeholder="name@example.com" autocomplete="email"></label>
+   <label class="auth-field"><span>Пароль</span><input id="password" type="password" placeholder="Твой пароль" autocomplete="current-password"></label>
+   <button class="auth-primary" id="authButton">Войти</button>
+   <div class="auth-links"><button class="auth-link" id="toggleAuthButton">Создать аккаунт</button><button class="auth-link" id="resetPasswordButton">Забыли пароль?</button></div>
+   <div class="auth-error" id="authError"></div>
+  </div>
+
+  <div class="profile-create">
+   <h2>Создай свой профиль</h2>
+   <p class="auth-subtitle">Выбери имя и никнейм, по которому друзья смогут тебя найти.</p>
+   <label class="auth-field"><span>Твоё имя</span><input id="displayName" maxlength="40" placeholder="Например, Алекс"></label>
+   <label class="auth-field"><span>Уникальный никнейм</span><input id="username" maxlength="20" placeholder="neo_user"></label>
+   <button class="auth-primary" id="saveProfileButton">Продолжить</button>
+   <div class="auth-error" id="profileError"></div>
+  </div>
+  <p class="auth-note">Твоё пространство для общения.<br>NEO CHAT · CONNECT YOUR WORLD</p>
+ </div>
+</section>
+
+<div class="auth-loading" id="authLoading"><div class="auth-spinner"></div><span id="authLoadingText">Подключение к NEO CHAT...</span></div>
+
+<div class="message-menu" id="messageMenu">
+  <button data-action="copy">Копировать</button><button data-action="side">Изменить сторону</button><button data-action="edit">Изменить текст</button><button data-action="delete">Удалить</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Firebase и сервер NEO CHAT */
+const firebaseConfig={
+ apiKey:"AIzaSyCEMRSq8Ow8acU61SCeNmbyi9uKdnkR3OQ",
+ authDomain:"neo-chat-478d2.firebaseapp.com",
+ projectId:"neo-chat-478d2",
+ storageBucket:"neo-chat-478d2.firebasestorage.app",
+ messagingSenderId:"1046782141270",
+ appId:"1:1046782141270:web:b31b662cb1f1c322f16cf7",
+ measurementId:"G-27JJDEQ6KD"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const API_URL="https://spring-snow-39a3.nikitaumpelev6.workers.dev";
+
+const $=id=>document.getElementById(id);
+const defaultChats=[];
+let chats=[],messagesData=JSON.parse(localStorage.getItem("neo_messages")||"{}");
+let currentChat=null,selectedMessage=null,editingMessage=null,currentPage="favorites";
+let me=null,profile=null,isRegister=false,remoteMessages=[],polling=null;
+let chatsLoading=false,messagesLoading=false,lastMessageSignature="",keyboardIsOpen=false;
+let baselineViewportHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
+let keyboardUpdateFrame=null,keyboardTimers=[];
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char]));
+}
+function toast(text){
+ const element=$("toast");element.textContent=text;element.classList.add("show");
+ clearTimeout(toast.timer);toast.timer=setTimeout(()=>element.classList.remove("show"),2300);
+}
+function showLoading(text="Подключение к NEO CHAT..."){
+ $("authLoadingText").textContent=text;$("authLoading").classList.add("visible");
+}
+function hideLoading(){$("authLoading").classList.remove("visible")}
+
+function localKey(suffix){return "neo_"+(me?me.uid:"guest")+"_"+suffix}
+function saveData(){localStorage.setItem("neo_messages",JSON.stringify(messagesData))}
+function getMessages(id){if(!messagesData[id])messagesData[id]=[];return messagesData[id]}
+function initials(name){return String(name||"N").trim().slice(0,1).toUpperCase()}
+function getChatId(chat){return chat?.id||chat?.chat_id||chat?.chatId||""}
+function getPeerName(chat){
+ return chat?.display_name||chat?.displayName||chat?.other_display_name||chat?.otherDisplayName||chat?.username||chat?.other_username||chat?.name||"Личный чат";
+}
+function getPeerUsername(chat){return chat?.username||chat?.other_username||chat?.peer_username||""}
+function getPeerUid(chat){return chat?.other_uid||chat?.target_uid||chat?.peer_uid||chat?.otherUid||chat?.peerUid||""}
+
+async function api(path,options={}){
+ if(!me)throw new Error("Пользователь не авторизован.");
+ const token=await me.getIdToken();
+ const response=await fetch(API_URL+path,{
+  method:options.method||"GET",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+  body:options.body?JSON.stringify(options.body):undefined
+ });
+ const text=await response.text();
+ let data={};
+ try{data=text?JSON.parse(text):{}}catch{data={error:text}}
+ if(!response.ok)throw new Error(data.error||data.message||"Ошибка сервера: "+response.status);
+ return data;
+}
+
+/* Авторизация */
+(async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){console.warn(e)}})();
+
+function toggleAuth(){
+ isRegister=!isRegister;
+ $("authTitle").textContent=isRegister?"Создание аккаунта":"С возвращением!";
+ $("authSubtitle").textContent=isRegister?"Создай аккаунт NEO CHAT, чтобы начать общение.":"Войди в свой аккаунт и продолжай общение.";
+ $("authButton").textContent=isRegister?"Зарегистрироваться":"Войти";
+ $("toggleAuthButton").textContent=isRegister?"Уже есть аккаунт? Войти":"Создать аккаунт";
+ $("resetPasswordButton").style.display=isRegister?"none":"block";
+ $("authError").textContent="";
+}
+async function login(){
+ const email=$("email").value.trim(),password=$("password").value;
+ $("authError").textContent="";
+ try{
+  if(!email||!password)throw new Error("Заполни электронную почту и пароль.");
+  if(password.length<6)throw new Error("Пароль должен содержать не менее 6 символов.");
+  showLoading(isRegister?"Создаём аккаунт...":"Выполняем вход...");
+  await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+  if(isRegister)await auth.createUserWithEmailAndPassword(email,password);
+  else await auth.signInWithEmailAndPassword(email,password);
+ }catch(e){$("authError").textContent=friendlyAuthError(e)}
+ finally{hideLoading()}
+}
+function friendlyAuthError(error){
+ const map={
+  "auth/invalid-email":"Неверный формат электронной почты.",
+  "auth/user-not-found":"Аккаунт с такой почтой не найден.",
+  "auth/wrong-password":"Неверный пароль.",
+  "auth/invalid-credential":"Неверная почта или пароль.",
+  "auth/email-already-in-use":"Эта почта уже зарегистрирована.",
+  "auth/weak-password":"Пароль слишком простой.",
+  "auth/network-request-failed":"Проверь подключение к интернету.",
+  "auth/too-many-requests":"Слишком много попыток. Попробуй позже."
+ };
+ return map[error.code]||error.message||"Не удалось выполнить вход.";
+}
+async function resetPassword(){
+ const email=$("email").value.trim();
+ $("authError").textContent="";
+ if(!email){$("authError").textContent="Сначала введи электронную почту.";return}
+ try{await auth.sendPasswordResetEmail(email);toast("Письмо для восстановления пароля отправлено")}
+ catch(e){$("authError").textContent=friendlyAuthError(e)}
+}
+$("authButton").addEventListener("click",login);
+$("toggleAuthButton").addEventListener("click",toggleAuth);
+$("resetPasswordButton").addEventListener("click",resetPassword);
+$("password").addEventListener("keydown",event=>{if(event.key==="Enter")login()});
+
+async function saveProfile(){
+ const username=$("username").value.trim(),displayName=$("displayName").value.trim();
+ $("profileError").textContent="";
+ try{
+  if(!/^[a-zA-Z0-9_]{3,20}$/.test(username))throw new Error("Никнейм: 3–20 латинских букв, цифр или _.");
+  if(!displayName||displayName.length>40)throw new Error("Введи имя длиной до 40 символов.");
+  showLoading("Создаём твой профиль...");
+  const result=await api("/profile",{method:"POST",body:{username,displayName}});
+  profile=result.profile||result.user||result;
+  if(!profile.uid)profile={...profile,uid:me.uid,username,display_name:displayName};
+  $("authScreen").classList.remove("profile-mode");
+  await showApp();
+  toast("Профиль создан!");
+ }catch(e){$("profileError").textContent=e.message}
+ finally{hideLoading()}
+}
+$("saveProfileButton").addEventListener("click",saveProfile);
+
+auth.onAuthStateChanged(async user=>{
+ me=user;
+ if(!user){
+  profile=null;chats=[];remoteMessages=[];stopPolling();
+  $("authScreen").classList.add("visible");
+  $("authScreen").classList.remove("profile-mode");
+  $("app").style.visibility="hidden";
+  hideLoading();
+  return;
+ }
+ $("authScreen").classList.remove("visible");
+ $("app").style.visibility="hidden";
+ showLoading("Подключаем аккаунт...");
+ try{
+  await api("/auth/me",{method:"POST"});
+  const result=await api("/profile");
+  profile=result.profile||result.user||result;
+  if(!profile||!profile.uid)throw new Error("Профиль не найден");
+  await showApp();
+ }catch(e){
+  const missing=e.message.includes("Профиль не найден")||e.message.includes("404");
+  if(missing){
+   $("authScreen").classList.add("visible","profile-mode");
+   $("profileError").textContent="";
+  }else{
+   $("authScreen").classList.add("visible");
+   $("authError").textContent="Не удалось подключиться к серверу: "+e.message;
+  }
+ }finally{hideLoading()}
+});
+
+async function logout(){
+ stopPolling();currentChat=null;remoteMessages=[];
+ try{await auth.signOut()}catch(e){toast("Не удалось выйти: "+e.message)}
+}
+$("logoutButton").addEventListener("click",()=>{
+ if(confirm("Выйти из аккаунта NEO CHAT?"))logout();
+});
+
+async function showApp(){
+ $("authScreen").classList.remove("visible","profile-mode");
+ $("app").style.visibility="visible";
+ updateProfileDisplay();
+ await loadChats();
+ renderFavorites();
+ showPage("favorites");
+}
+function updateProfileDisplay(){
+ const name=profile?.display_name||profile?.displayName||profile?.username||"NEO User";
+ const username=profile?.username||"neo_user";
+ $("profileName").textContent=name;
+ $("profileHandle").textContent="@"+username;
+ $("accountEmail").textContent=me?.email||"Аккаунт NEO CHAT";
+ $("profileAvatar").textContent=initials(name);
+}
+
+/* Чаты с сервера */
+async function loadChats(){
+ if(!me||chatsLoading)return;
+ chatsLoading=true;
+ try{
+  const result=await api("/chats");
+  chats=Array.isArray(result)?result:(result.chats||result.items||[]);
+  renderChats($("searchInput").value);
+ }catch(e){
+  $("chatList").innerHTML='<div class="empty">Не удалось загрузить чаты.<br>'+escapeHTML(e.message)+'</div>';
+ }finally{chatsLoading=false}
+}
+function renderChats(filter=""){
+ const container=$("chatList"),query=filter.toLowerCase().trim();
+ const filtered=chats.filter(chat=>{
+  const name=getPeerName(chat).toLowerCase(),username=getPeerUsername(chat).toLowerCase();
+  return name.includes(query)||username.includes(query);
+ });
+ container.innerHTML="";
+ if(!filtered.length){
+  container.innerHTML='<div class="empty">Пока нет переписок.<br><br>Когда появятся чаты, они будут здесь.</div>';
+  return;
+ }
+ filtered.forEach(chat=>{
+  const name=getPeerName(chat),username=getPeerUsername(chat),id=getChatId(chat);
+  const item=document.createElement("div");item.className="chat-item";
+  item.innerHTML=`<div class="avatar">${escapeHTML(initials(name))}</div><div class="chat-info"><div class="chat-name">${escapeHTML(name)}</div><div class="chat-preview">${username?"@"+escapeHTML(username):"Личная переписка"}</div></div>`;
+  item.addEventListener("click",()=>openChat(id,chat));
+  container.appendChild(item);
+ });
+}
+$("searchInput").addEventListener("input",event=>renderChats(event.target.value));
+
+/* Избранное остаётся локальным */
+function renderFavorites(){
+ const container=$("favoritesList"),list=getMessages("favorites");
+ const preview=list.length?list[list.length-1].text:"Личные заметки";
+ container.innerHTML=`<div class="chat-item" id="openFavorites"><div class="avatar">♥</div><div class="chat-info"><div class="chat-name">Избранное</div><div class="chat-preview">${escapeHTML(preview)}</div></div></div>`;
+ $("openFavorites").addEventListener("click",()=>openFavoritesChat());
+}
+function openFavoritesChat(){
+ currentChat={id:"favorites",name:"Избранное",handle:"Личные заметки",avatar:"♥",local:true};
+ setupConversation(currentChat);
+ renderMessages();
+}
+
+/* Навигация */
+function updateNavBump(){
+ const nav=$("bottomNav"),active=nav.querySelector(".nav-item.active");
+ if(!active)return;
+ const nr=nav.getBoundingClientRect(),ar=active.getBoundingClientRect();
+ nav.style.setProperty("--bump-x",(ar.left+ar.width/2-nr.left)+"px");
+}
+function showPage(page){
+ currentPage=page;
+ document.querySelectorAll(".page").forEach(element=>element.classList.remove("active"));
+ $(page).classList.add("active");
+ document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===page));
+ if(page==="chats")renderChats($("searchInput").value);
+ if(page==="favorites")renderFavorites();
+ if(page==="profile")updateProfileDisplay();
+ requestAnimationFrame(updateNavBump);
+}
+document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
+ if(button.dataset.page!==currentPage){
+  if($("conversation").classList.contains("active"))backToChats();
+  showPage(button.dataset.page);
+ }
+}));
+$("topAction").addEventListener("click",()=>{showPage("chats");$("searchInput").focus()});
+
+/* Открытие переписки */
+function setupConversation(chat){
+ $("conversationName").textContent=chat.name||getPeerName(chat);
+ $("conversationHandle").textContent=chat.handle||((getPeerUsername(chat))?"@"+getPeerUsername(chat):"NEO CHAT");
+ const avatar=chat.avatar||initials(chat.name||getPeerName(chat));
+ $("conversationAvatar").textContent=avatar;
+ $("conversationAvatar").className="conversation-avatar";
+ $("conversation").classList.add("active");
+ document.querySelectorAll(".page:not(#conversation)").forEach(page=>page.classList.remove("active"));
+ $("bottomNav").style.display="none";$("topAction").style.visibility="hidden";
+ hideKeyboard();
+}
+async function openChat(id,chat){
+ if(!id){toast("У переписки отсутствует ID.");return}
+ currentChat={...chat,id,local:false};
+ lastMessageSignature="";remoteMessages=[];
+ setupConversation(currentChat);
+ await loadMessages();
+ stopPolling();
+ if(currentChat&&currentChat.id===id)polling=setInterval(()=>{if(!document.hidden)loadMessages()},4000);
+}
+function backToChats(){
+ $("conversation").classList.remove("active");
+ $("bottomNav").style.display="";$("topAction").style.visibility="";
+ stopPolling();hideKeyboard();
+ showPage("chats");
+}
+$("backButton").addEventListener("click",backToChats);
+
+/* Сообщения */
+function getCurrentMessages(){
+ return currentChat?.local?getMessages("favorites"):remoteMessages;
+}
+function formatMessageTime(timestamp){
+ if(!timestamp)return"";
+ let date=Number(timestamp);
+ if(!Number.isFinite(date)){const parsed=Date.parse(timestamp);if(!Number.isFinite(parsed))return"";date=parsed}
+ if(date<1000000000000)date*=1000;
+ return new Date(date).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+}
+function renderMessages(){
+ const container=$("messages"),list=getCurrentMessages();
+ container.innerHTML="";
+ if(!list.length){container.innerHTML='<div class="empty">Пока нет сообщений. Напишите что-нибудь!</div>';return}
+ list.forEach(message=>{
+  const element=document.createElement("div");
+  const mine=message.mine!==undefined?message.mine:(message.sender_uid===me?.uid);
+  const text=message.text??message.ciphertext??"";
+  element.className="message "+(mine?"mine":"theirs");
+  element.dataset.id=message.id;
+  element.innerHTML=`${escapeHTML(text).replace(/\n/g,"<br>")}<span class="message-time">${escapeHTML(message.time||formatMessageTime(message.created_at))}</span>`;
+  element.addEventListener("contextmenu",event=>{event.preventDefault();showMessageMenu(message.id,event.clientX,event.clientY)});
+  let pressTimer;
+  element.addEventListener("touchstart",event=>{
+   const touch=event.touches[0],x=touch.clientX,y=touch.clientY;
+   pressTimer=setTimeout(()=>showMessageMenu(message.id,x,y),550);
+  },{passive:true});
+  element.addEventListener("touchend",()=>clearTimeout(pressTimer));
+  element.addEventListener("touchmove",()=>clearTimeout(pressTimer));
+  container.appendChild(element);
+ });
+ container.scrollTop=container.scrollHeight;
+}
+async function loadMessages(){
+ if(!currentChat||currentChat.local||messagesLoading||document.hidden)return;
+ const chatId=currentChat.id;messagesLoading=true;
+ try{
+  const result=await api("/chats/"+encodeURIComponent(chatId)+"/messages?limit=100");
+  const list=Array.isArray(result)?result:(result.messages||result.items||[]);
+  const signature=list.map(m=>m.id||m.created_at||m.ciphertext).join(",");
+  if(signature!==lastMessageSignature){
+   lastMessageSignature=signature;remoteMessages=list;renderMessages();
+  }
+ }catch(e){console.error("Ошибка загрузки сообщений:",e);toast("Не удалось загрузить сообщения")}
+ finally{messagesLoading=false}
+}
+$("composer").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const input=$("messageInput"),text=input.value.trim();
+ if(!text||!currentChat)return;
+ if(currentChat.local){
+  const list=getMessages("favorites");
+  list.push({id:Date.now().toString()+Math.random().toString(16).slice(2),text,mine:true,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})});
+  input.value="";input.style.height="43px";saveData();renderMessages();renderFavorites();
+  input.focus({preventScroll:true});refreshKeyboardLayout();return;
+ }
+ input.value="";
+ try{
+  await api("/chats/"+encodeURIComponent(currentChat.id)+"/messages",{method:"POST",body:{ciphertext:text}});
+  lastMessageSignature="";await loadMessages();
+ }catch(e){input.value=text;toast("Ошибка отправки: "+e.message)}
+});
+$("messageInput").addEventListener("input",function(){
+ this.style.height="43px";this.style.height=Math.min(this.scrollHeight,115)+"px";
+});
+$("messageInput").addEventListener("keydown",event=>{
+ if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("composer").requestSubmit()}
+});
+
+/* Контекстное меню */
+function showMessageMenu(id,x,y){
+ selectedMessage=id;const menu=$("messageMenu");menu.style.display="block";
+ const width=185,height=190;
+ menu.style.left=Math.max(8,Math.min(x,innerWidth-width-8))+"px";
+ menu.style.top=Math.max(8,Math.min(y,innerHeight-height-8))+"px";
+}
+document.addEventListener("click",event=>{
+ if(!event.target.closest("#messageMenu"))$("messageMenu").style.display="none";
+});
+$("messageMenu").addEventListener("click",async event=>{
+ const button=event.target.closest("button");if(!button||!selectedMessage||!currentChat)return;
+ const list=getCurrentMessages(),index=list.findIndex(item=>String(item.id)===String(selectedMessage));
+ if(index<0)return;
+ const message=list[index];
+ if(!currentChat.local&&button.dataset.action!=="copy"){
+  toast("Это действие пока не поддерживается сервером.");$("messageMenu").style.display="none";return;
+ }
+ switch(button.dataset.action){
+  case "copy":
+   try{await navigator.clipboard.writeText(message.text??message.ciphertext??"");toast("Скопировано")}
+   catch{toast("Не удалось скопировать")}
+   break;
+  case "side":message.mine=!message.mine;saveData();renderMessages();toast("Сторона изменена");break;
+  case "edit":
+   editingMessage=message.id;$("messageInput").value=message.text;
+   $("messageInput").focus({preventScroll:true});$("messageInput").dispatchEvent(new Event("input"));
+   toast("Измените текст и отправьте");break;
+  case "delete":
+   list.splice(index,1);saveData();renderMessages();renderFavorites();toast("Сообщение удалено");break;
+ }
+ $("messageMenu").style.display="none";
+});
+
+/* Цвет темы */
+function setAccentColor(color){
+ document.documentElement.style.setProperty("--accent",color);
+ document.documentElement.style.setProperty("--accentSoft",color+"26");
+ localStorage.setItem("neo_accent",color);
+}
+document.querySelectorAll(".color-dot").forEach(button=>button.addEventListener("click",()=>{
+ setAccentColor(button.dataset.color);toast("Цвет темы изменён");
+}));
+$("clearData").addEventListener("click",()=>{
+ if(!confirm("Удалить все сообщения из Избранного?"))return;
+ messagesData.favorites=[];saveData();renderFavorites();toast("Избранное очищено");
+});
+const savedAccent=localStorage.getItem("neo_accent");
+if(savedAccent)setAccentColor(savedAccent);
+
+/* Работа клавиатуры Android — сохранена */
+function updateKeyboardLayout(){
+ const viewport=window.visualViewport;
+ let viewportHeight,viewportTop;
+ if(viewport){viewportHeight=viewport.height;viewportTop=viewport.offsetTop}
+ else{viewportHeight=window.innerHeight;viewportTop=0}
+ const visibleBottom=viewportHeight+viewportTop;
+ const keyboardHeight=Math.max(0,baselineViewportHeight-visibleBottom);
+ const inputFocused=document.activeElement===$("messageInput");
+ document.documentElement.style.setProperty("--visible-height",viewportHeight+"px");
+ document.documentElement.style.setProperty("--visible-top",viewportTop+"px");
+ document.documentElement.style.setProperty("--keyboard-height",keyboardHeight+"px");
+ const newKeyboardState=keyboardHeight>120&&inputFocused;
+ if(newKeyboardState!==keyboardIsOpen){
+  keyboardIsOpen=newKeyboardState;
+  document.body.classList.toggle("keyboard-open",keyboardIsOpen);
+ }
+ if(!keyboardIsOpen&&!inputFocused&&keyboardHeight<120){
+  baselineViewportHeight=Math.max(window.innerHeight,document.documentElement.clientHeight,visibleBottom);
+ }
+ if(keyboardIsOpen&&$("conversation").classList.contains("active")){
+  requestAnimationFrame(()=>{$("messages").scrollTop=$("messages").scrollHeight});
+ }
+}
+function refreshKeyboardLayout(){
+ if(keyboardUpdateFrame)cancelAnimationFrame(keyboardUpdateFrame);
+ keyboardUpdateFrame=requestAnimationFrame(updateKeyboardLayout);
+ keyboardTimers.forEach(timer=>clearTimeout(timer));
+ keyboardTimers=[80,180,350,550].map(delay=>setTimeout(updateKeyboardLayout,delay));
+}
+if(window.visualViewport){
+ window.visualViewport.addEventListener("resize",refreshKeyboardLayout);
+ window.visualViewport.addEventListener("scroll",refreshKeyboardLayout);
+}
+window.addEventListener("resize",refreshKeyboardLayout);
+window.addEventListener("orientationchange",()=>{
+ setTimeout(()=>{
+  baselineViewportHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
+  refreshKeyboardLayout();
+ },400);
+});
+$("messageInput").addEventListener("focus",refreshKeyboardLayout);
+$("messageInput").addEventListener("blur",()=>setTimeout(refreshKeyboardLayout,150));
+function hideKeyboard(){
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ keyboardIsOpen=false;document.body.classList.remove("keyboard-open");
+ document.documentElement.style.setProperty("--keyboard-height","0px");
+ refreshKeyboardLayout();
+}
+
+/* Свайп вправо для возврата */
+let touchStartX=0,touchStartY=0,trackingSwipe=false;
+$("conversation").addEventListener("touchstart",event=>{
+ const touch=event.touches[0];touchStartX=touch.clientX;touchStartY=touch.clientY;
+ trackingSwipe=touchStartX<window.innerWidth/2;
+},{passive:true});
+$("conversation").addEventListener("touchend",event=>{
+ if(!trackingSwipe)return;
+ const touch=event.changedTouches[0],dx=touch.clientX-touchStartX,dy=touch.clientY-touchStartY;
+ if(dx>75&&Math.abs(dy)<100)backToChats();
+ trackingSwipe=false;
+},{passive:true});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&$("conversation").classList.contains("active"))backToChats();
+});
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)stopPolling();
+ else if(currentChat&&!currentChat.local){loadMessages();polling=setInterval(()=>{if(!document.hidden)loadMessages()},4000)}
+});
+function stopPolling(){if(polling){clearInterval(polling);polling=null}}
+
+window.addEventListener("resize",()=>requestAnimationFrame(updateNavBump));
+renderFavorites();updateKeyboardLayout();requestAnimationFrame(updateNavBump);
+</script>
+</body>
+</html>
